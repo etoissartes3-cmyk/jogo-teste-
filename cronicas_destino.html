@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚔️ Crônicas do Destino - RPG</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Georgia', serif;
+            background: linear-gradient(to right, #0f172a, #1e293b, #0f172a);
+            color: #fef3c7;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const RPGGameFinal = () => {
+          const [gameState, setGameState] = useState('classSelect');
+          const [character, setCharacter] = useState({
+            name: '', class: '', archetype: '', level: 1, experience: 0, experienceToLevel: 100,
+            health: 100, maxHealth: 100, mana: 50, maxMana: 50,
+            strength: 10, intelligence: 10, dexterity: 10, specialPowerCooldown: 0,
+            inventory: [], equipped: { weapon: null, armor: null, accessory: null },
+            allies: [], maxAllies: 2
+          });
+
+          const [narrative, setNarrative] = useState('');
+          const [choices, setChoices] = useState([]);
+          const [currentScene, setCurrentScene] = useState('start');
+          const [displayedText, setDisplayedText] = useState('');
+          const [isAnimating, setIsAnimating] = useState(true);
+          const [inBattle, setInBattle] = useState(false);
+          const [enemy, setEnemy] = useState(null);
+          const [battleLog, setBattleLog] = useState([]);
+          const [showAllies, setShowAllies] = useState(false);
+          const [lastAllyMet, setLastAllyMet] = useState(null);
+
+          const characterDatabase = {
+            warrior: [
+              { name: 'Barbáro', emoji: '🪓', color: 'from-red-700 to-orange-700', borderColor: 'border-red-600', stats: { strength: 18, intelligence: 6, dexterity: 8, maxHealth: 180, maxMana: 20 }, specialPower: 'Fúria Selvagem: +100% dano', description: 'Força destrutiva pura' },
+              { name: 'Cavaleiro', emoji: '🛡️', color: 'from-amber-700 to-red-600', borderColor: 'border-amber-600', stats: { strength: 15, intelligence: 8, dexterity: 9, maxHealth: 160, maxMana: 40 }, specialPower: 'Escudo Defensivo', description: 'Equilibrio entre ataque e defesa' },
+              { name: 'Gladiador', emoji: '⚔️', color: 'from-orange-700 to-red-600', borderColor: 'border-orange-600', stats: { strength: 16, intelligence: 7, dexterity: 13, maxHealth: 140, maxMana: 30 }, specialPower: 'Dança de Lâminas', description: 'Velocidade e precisão' }
+            ],
+            mage: [
+              { name: 'Bruxo', emoji: '🔮', color: 'from-purple-700 to-indigo-700', borderColor: 'border-purple-600', stats: { strength: 6, intelligence: 18, dexterity: 8, maxHealth: 80, maxMana: 120 }, specialPower: 'Explosão Mágica', description: 'Mestre do poder arcano' },
+              { name: 'Sacerdote', emoji: '⛪', color: 'from-indigo-700 to-blue-700', borderColor: 'border-indigo-600', stats: { strength: 8, intelligence: 16, dexterity: 8, maxHealth: 110, maxMana: 100 }, specialPower: 'Cura Divina', description: 'Suporte e proteção' },
+              { name: 'Necromante', emoji: '💀', color: 'from-purple-800 to-indigo-800', borderColor: 'border-purple-700', stats: { strength: 7, intelligence: 17, dexterity: 12, maxHealth: 95, maxMana: 110 }, specialPower: 'Toque Mortal', description: 'Controle das sombras' }
+            ],
+            rogue: [
+              { name: 'Assassino', emoji: '🗡️', color: 'from-emerald-700 to-teal-700', borderColor: 'border-emerald-600', stats: { strength: 10, intelligence: 8, dexterity: 18, maxHealth: 100, maxMana: 50 }, specialPower: 'Ataque Furtivo', description: 'Strikes precisos e letais' },
+              { name: 'Explorador', emoji: '🏹', color: 'from-teal-700 to-green-700', borderColor: 'border-teal-600', stats: { strength: 9, intelligence: 11, dexterity: 17, maxHealth: 110, maxMana: 60 }, specialPower: 'Chuva de Flechas', description: 'Ataque a distância preciso' },
+              { name: 'Ladrão', emoji: '🎭', color: 'from-slate-700 to-emerald-700', borderColor: 'border-slate-600', stats: { strength: 10, intelligence: 10, dexterity: 16, maxHealth: 105, maxMana: 55 }, specialPower: 'Evasão Total', description: 'Versatilidade e mobilidade' }
+            ],
+            paladin: [
+              { name: 'Cruzado', emoji: '⚡', color: 'from-yellow-600 to-orange-600', borderColor: 'border-yellow-500', stats: { strength: 14, intelligence: 12, dexterity: 10, maxHealth: 130, maxMana: 70 }, specialPower: 'Julgamento Divino', description: 'Força divina combinada' },
+              { name: 'Protetor', emoji: '🏰', color: 'from-orange-600 to-yellow-600', borderColor: 'border-orange-500', stats: { strength: 15, intelligence: 10, dexterity: 9, maxHealth: 150, maxMana: 50 }, specialPower: 'Fortaleza', description: 'Tanque invulnerável' },
+              { name: 'Justiceiro', emoji: '✨', color: 'from-yellow-500 to-orange-500', borderColor: 'border-yellow-400', stats: { strength: 13, intelligence: 11, dexterity: 12, maxHealth: 120, maxMana: 65 }, specialPower: 'Retribuição', description: 'Equilíbrio perfeito' }
+            ]
+          };
+
+          const potentialAllies = [
+            { id: 'marin', name: 'Marin', emoji: '🗡️', color: 'from-orange-700 to-red-600', class: 'warrior', archetype: 'Gladiador', stats: { strength: 16, intelligence: 7, dexterity: 13, maxHealth: 140 }, specialPower: 'Dança de Lâminas', description: 'Um gladiador destemido' },
+            { id: 'elara', name: 'Elara', emoji: '🔮', color: 'from-indigo-700 to-blue-700', class: 'mage', archetype: 'Sacerdote', stats: { strength: 8, intelligence: 16, dexterity: 8, maxHealth: 110 }, specialPower: 'Cura Divina', description: 'Uma sacerdotisa dedicada à cura' },
+            { id: 'kael', name: 'Kael', emoji: '🎭', color: 'from-slate-700 to-emerald-700', class: 'rogue', archetype: 'Ladrão', stats: { strength: 10, intelligence: 10, dexterity: 16, maxHealth: 105 }, specialPower: 'Evasão Total', description: 'Um ladrão ágil e misterioso' },
+            { id: 'thorne', name: 'Thorne', emoji: '⚡', color: 'from-yellow-600 to-orange-600', class: 'paladin', archetype: 'Cruzado', stats: { strength: 14, intelligence: 12, dexterity: 10, maxHealth: 130 }, specialPower: 'Julgamento Divino', description: 'Um cruzado justo e honrado' },
+            { id: 'vera', name: 'Vera', emoji: '🛡️', color: 'from-amber-700 to-red-600', class: 'warrior', archetype: 'Cavaleiro', stats: { strength: 15, intelligence: 8, dexterity: 9, maxHealth: 160 }, specialPower: 'Escudo Defensivo', description: 'Uma cavaleira protetora' },
+            { id: 'drax', name: 'Drax', emoji: '🪓', color: 'from-red-700 to-orange-700', class: 'warrior', archetype: 'Barbáro', stats: { strength: 18, intelligence: 6, dexterity: 8, maxHealth: 180 }, specialPower: 'Fúria Selvagem', description: 'Um barbáro feroz e indomável' }
+          ];
+
+          const enemyDatabase = {
+            goblin: { name: 'Goblin', emoji: '👹', health: 30, strength: 5, level: 1, experience: 25 },
+            orc: { name: 'Orc Guerreiro', emoji: '🗡️👹', health: 50, strength: 8, level: 2, experience: 50 },
+            skeleton: { name: 'Esqueleto Antigo', emoji: '💀', health: 40, strength: 7, level: 2, experience: 45 },
+            dragon: { name: 'Dragão Ancestral', emoji: '🐉', health: 100, strength: 15, level: 5, experience: 200 },
+            shadow_beast: { name: 'Besta das Sombras', emoji: '👻', health: 60, strength: 10, level: 3, experience: 80 },
+            wizard: { name: 'Mago Sombrio', emoji: '🧙', health: 45, strength: 6, level: 2, experience: 55 }
+          };
+
+          const narrativeDatabase = {
+            start: {
+              intro: "Você desperta em uma taverna escura. O barman observa com desconfiança...\n\n'Procura algo, estrangeiro?'",
+              choices: [
+                { text: "Aproximar do balcão e pedir informações", action: 'tavern_talk' },
+                { text: "Explorar as sombras da taverna", action: 'tavern_explore' },
+                { text: "Procurar um desafio", action: 'forest_entry' }
+              ]
+            },
+            tavern_talk: {
+              intro: "O barman coloca um copo vazio na sua frente.\n\n'Há criaturas perigosas na floresta. Alguns heróis por aqui também estão procurando aventuras...'",
+              choices: [
+                { text: "Oferecer-se para investigar o portal", action: 'forest_mission' },
+                { text: "Procurar outros aventureiros na taverna", action: 'meet_ally_1' },
+                { text: "Perguntar sobre a origem do portal", action: 'lore_discover' }
+              ]
+            },
+            tavern_explore: {
+              intro: "Você se afasta pelas sombras e encontra uma velha mulher em um canto isolado. Ela te observa com olhos que parecem conhecer segredos antigos.",
+              choices: [
+                { text: "Sentar e ouvir suas histórias", action: 'lore_discover' },
+                { text: "Procurar alguém mais para se aliar", action: 'meet_ally_1' },
+                { text: "Sair da taverna", action: 'forest_entry' }
+              ]
+            },
+            meet_ally_1: {
+              intro: "Um guerreiro se aproxima com um sorriso confiante.\n\nNome: {ALLY_NAME}\nClasse: {ALLY_CLASS}\n'{ALLY_DESC}'\n\n'Quer se juntar a mim nesta jornada? Somos mais fortes juntos.'",
+              choices: [
+                { text: "Aceitar e lutar juntos", action: 'accept_ally' },
+                { text: "Recusar polidamente", action: 'reject_ally' }
+              ]
+            },
+            forest_mission: {
+              intro: "A Floresta Negra é assustadora. Árvores antigas cobrem o céu...",
+              choices: [
+                { text: "Encontrar inimigos para batalhar", action: 'battle_goblin' },
+                { text: "Explorar mais fundo", action: 'meet_ally_2' },
+                { text: "Voltar à taverna", action: 'start' }
+              ]
+            },
+            meet_ally_2: {
+              intro: "Você encontra {ALLY_NAME} preso em uma armadilha!\n\n'Classe: {ALLY_CLASS} - {ALLY_DESC}'\n\n'Me ajude! E talvez possamos trabalhar juntos depois!'",
+              choices: [
+                { text: "Ajudar e convidá-lo para sua jornada", action: 'accept_ally' },
+                { text: "Deixar e seguir sozinho", action: 'forest_entry' }
+              ]
+            },
+            forest_entry: {
+              intro: "A floresta é escura e assustadora. Você ouve sons de criaturas ao redor...",
+              choices: [
+                { text: "Encontrar Goblins", action: 'battle_goblin' },
+                { text: "Procurar inimigos mais fortes", action: 'battle_orc' },
+                { text: "Tentar procurar aliados", action: 'meet_ally_2' }
+              ]
+            },
+            lore_discover: {
+              intro: "O barman compartilha antigas histórias:\n\n'Dizem que um Dragão Ancestral guarda um tesouro na montanha. Muitos já partiram, mas poucos voltaram. Com aliados, suas chances são maiores...'",
+              choices: [
+                { text: "Procurar aliados primeiro", action: 'meet_ally_1' },
+                { text: "Partir para enfrentar o dragão", action: 'battle_dragon' },
+                { text: "Treinar na floresta", action: 'forest_entry' }
+              ]
+            }
+          };
+
+          useEffect(() => {
+            if (gameState === 'playing') {
+              let sceneData = narrativeDatabase[currentScene];
+              if (sceneData && !inBattle) {
+                let sceneText = sceneData.intro;
+                
+                if (lastAllyMet) {
+                  sceneText = sceneText
+                    .replace('{ALLY_NAME}', lastAllyMet.name)
+                    .replace('{ALLY_CLASS}', lastAllyMet.archetype)
+                    .replace('{ALLY_DESC}', lastAllyMet.description);
+                }
+
+                setNarrative(sceneText);
+                setChoices(sceneData.choices);
+                setIsAnimating(true);
+                setDisplayedText('');
+              }
+            }
+          }, [currentScene, gameState, inBattle, lastAllyMet]);
+
+          useEffect(() => {
+            if (!isAnimating || displayedText.length >= narrative.length) {
+              setIsAnimating(false);
+              return;
+            }
+            const timer = setTimeout(() => {
+              setDisplayedText(narrative.slice(0, displayedText.length + 1));
+            }, 15);
+            return () => clearTimeout(timer);
+          }, [displayedText, narrative, isAnimating]);
+
+          const selectCharacter = (classSelected, index) => {
+            const charData = characterDatabase[classSelected][index];
+            const newChar = {
+              ...character,
+              name: charData.name,
+              class: classSelected,
+              archetype: charData.name,
+              strength: charData.stats.strength,
+              intelligence: charData.stats.intelligence,
+              dexterity: charData.stats.dexterity,
+              maxHealth: charData.stats.maxHealth,
+              maxMana: charData.stats.maxMana,
+              health: charData.stats.maxHealth,
+              mana: charData.stats.maxMana,
+              allies: []
+            };
+            setCharacter(newChar);
+            setGameState('playing');
+            setCurrentScene('start');
+          };
+
+          const acceptAlly = () => {
+            if (lastAllyMet && character.allies.length < character.maxAllies) {
+              const newAlly = {
+                ...lastAllyMet,
+                health: lastAllyMet.stats.maxHealth,
+                maxHealth: lastAllyMet.stats.maxHealth,
+                level: 1
+              };
+              setCharacter({ ...character, allies: [...character.allies, newAlly] });
+              setNarrative(`${lastAllyMet.name} se junta a você!`);
+              setChoices([{ text: "Continuar a jornada", action: 'start' }]);
+              setLastAllyMet(null);
+            }
+          };
+
+          const rejectAlly = () => {
+            setLastAllyMet(null);
+            setCurrentScene('start');
+          };
+
+          const calculateDamage = (attacker) => {
+            return Math.floor(attacker.strength / 2) + Math.floor(Math.random() * 5);
+          };
+
+          const startBattle = (enemyType) => {
+            const enemyData = enemyDatabase[enemyType];
+            const newEnemy = { ...enemyData, currentHealth: enemyData.health };
+            setEnemy(newEnemy);
+            setInBattle(true);
+            const allyInfo = character.allies.length > 0 ? ` com ${character.allies.map(a => a.name).join(', ')}` : '';
+            setBattleLog([`⚔️ Você enfrenta um ${newEnemy.name}${allyInfo}!`]);
+            setNarrative(`Um ${newEnemy.name} aparece!\n\nPrepare-se para a batalha!`);
+          };
+
+          const attackEnemy = () => {
+            const playerDamage = calculateDamage(character);
+            let newLog = [...battleLog];
+            let totalDamage = playerDamage;
+            
+            newLog.push(`⚔️ ${character.archetype} atacou por ${playerDamage} dano!`);
+
+            character.allies.forEach(ally => {
+              const allyDamage = calculateDamage(ally);
+              newLog.push(`⚔️ ${ally.name} atacou por ${allyDamage} dano!`);
+              totalDamage += allyDamage;
+            });
+
+            const enemyDamage = Math.floor(Math.random() * 8) + Math.floor(enemy.strength / 2);
+            const newEnemy = { ...enemy, currentHealth: enemy.currentHealth - totalDamage };
+
+            if (newEnemy.currentHealth <= 0) {
+              newLog.push(`✨ ${newEnemy.name} foi derrotado! +${newEnemy.experience} XP!`);
+              const newChar = { ...character, experience: character.experience + newEnemy.experience };
+              if (newChar.experience >= newChar.experienceToLevel) {
+                newChar.level += 1;
+                newChar.experience -= newChar.experienceToLevel;
+                newChar.maxHealth += 10;
+                newChar.health = newChar.maxHealth;
+                newLog.push(`🌟 LEVEL UP! Nível ${newChar.level}!`);
+              }
+              setCharacter(newChar);
+              setInBattle(false);
+              setTimeout(() => setCurrentScene('start'), 2000);
+            } else {
+              newLog.push(`💥 Contra-ataque por ${enemyDamage}!`);
+              const newChar = { ...character, health: Math.max(0, character.health - enemyDamage) };
+              if (newChar.health <= 0) {
+                newLog.push(`💀 Você foi derrotado... Retornando...`);
+                setInBattle(false);
+                setCharacter({ ...character, health: character.maxHealth });
+                setTimeout(() => setCurrentScene('start'), 2000);
+              } else {
+                setCharacter(newChar);
+                setEnemy(newEnemy);
+              }
+            }
+            setBattleLog(newLog);
+          };
+
+          const handleChoice = (action) => {
+            if (action.startsWith('battle_')) {
+              const enemyType = action.replace('battle_', '');
+              startBattle(enemyType);
+            } else if (action === 'meet_ally_1' || action === 'meet_ally_2') {
+              const selectedAlly = potentialAllies[Math.floor(Math.random() * potentialAllies.length)];
+              setLastAllyMet(selectedAlly);
+              setCurrentScene(action);
+            } else if (action === 'accept_ally') {
+              acceptAlly();
+            } else if (action === 'reject_ally') {
+              rejectAlly();
+            } else {
+              setCurrentScene(action);
+            }
+          };
+
+          // Tela de Seleção
+          if (gameState === 'classSelect') {
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-black text-amber-100 font-serif p-8 overflow-y-auto">
+                <h1 className="text-6xl font-bold text-center mb-4 text-amber-400">⚔️</h1>
+                <h2 className="text-4xl font-bold text-center mb-12 text-amber-300">CRÔNICAS DO DESTINO</h2>
+                
+                <div className="max-w-6xl mx-auto space-y-8">
+                  {Object.entries(characterDatabase).map(([classKey, chars]) => (
+                    <div key={classKey}>
+                      <h3 className="text-2xl font-bold mb-4 text-center capitalize">
+                        {classKey === 'warrior' ? '⚔️ GUERREIROS' : classKey === 'mage' ? '🔮 MAGOS' : classKey === 'rogue' ? '🗡️ LADRÕES' : '✨ PALADINOS'}
+                      </h3>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {chars.map((char, idx) => (
+                          <button key={idx} onClick={() => selectCharacter(classKey, idx)} className={`p-4 bg-gradient-to-br ${char.color} border-2 ${char.borderColor} rounded-lg hover:scale-105 cursor-pointer`}>
+                            <div className="text-5xl mb-2">{char.emoji}</div>
+                            <div className="font-bold text-white mb-1">{char.name}</div>
+                            <div className="text-xs text-gray-300">⚔️{char.stats.strength} | 🧠{char.stats.intelligence} | 💨{char.stats.dexterity} | ❤️{char.stats.maxHealth}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          }
+
+          // Tela de Batalha
+          if (inBattle && enemy) {
+            const config = characterDatabase[character.class].find(c => c.name === character.archetype);
+            return (
+              <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-black text-amber-100 font-serif p-6">
+                <div className="max-w-4xl mx-auto">
+                  <h1 className="text-3xl font-bold text-center mb-6">⚔️ COMBATE!</h1>
+                  <div className="grid grid-cols-2 gap-4 mb-6">
+                    <div className="bg-slate-800 border-2 border-green-600 rounded-lg p-4">
+                      <h2 className="text-lg font-bold text-green-400 mb-3">Seu Time</h2>
+                      <div className="bg-slate-700 rounded p-3 mb-2"><div>{config.emoji} {character.archetype}</div><div className="text-sm text-green-300">❤️ {character.health}/{character.maxHealth}</div></div>
+                      {character.allies.map((ally, idx) => (<div key={idx} className="bg-slate-700 rounded p-3 mb-2"><div>{ally.emoji} {ally.name}</div><div className="text-sm text-green-300">❤️ {ally.health}/{ally.maxHealth}</div></div>))}
+                    </div>
+                    <div className="bg-slate-800 border-2 border-red-600 rounded-lg p-4">
+                      <h2 className="text-lg font-bold text-red-400 mb-3">Inimigo</h2>
+                      <div className="bg-slate-700 rounded p-6 text-center">
+                        <div className="text-6xl mb-3">{enemy.emoji}</div>
+                        <div className="text-2xl font-bold mb-3">{enemy.name}</div>
+                        <div className="text-red-300 mb-2">❤️ {enemy.currentHealth}/{enemy.health}</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="bg-slate-800 border-2 border-amber-600 rounded-lg p-4 mb-6 h-32 overflow-y-auto">
+                    {battleLog.map((log, idx) => <div key={idx} className="text-amber-100 text-sm mb-1">{log}</div>)}
+                  </div>
+                  <div className="flex gap-4">
+                    <button onClick={attackEnemy} className="flex-1 p-4 bg-red-700 hover:bg-red-600 border-2 border-red-500 rounded-lg font-bold">⚔️ Atacar ({character.allies.length + 1})</button>
+                    <button onClick={() => setInBattle(false)} className="flex-1 p-4 bg-slate-700 rounded-lg font-bold">🏃 Fugir</button>
+                  </div>
+                </div>
+              </div>
+            );
+          }
+
+          // Tela Principal
+          const charConfig = characterDatabase[character.class]?.find(c => c.name === character.archetype);
+          return (
+            <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-black text-amber-100 font-serif p-4">
+              <div className="max-w-6xl mx-auto">
+                <div className="mb-4 p-4 bg-slate-800 rounded-lg border-2 border-amber-600">
+                  <div className="flex justify-between mb-2">
+                    <div><h2 className="text-2xl font-bold text-amber-300">{character.archetype} Nível {character.level}</h2><p className="text-amber-200">Aliados: {character.allies.length}/2</p></div>
+                    <button onClick={() => setGameState('classSelect')} className="px-4 py-2 bg-red-900 rounded font-bold">Novo</button>
+                  </div>
+                  <div className="grid grid-cols-5 gap-2 text-sm">
+                    <div className="bg-slate-700 p-2 rounded"><div className="text-xs text-amber-400">❤️ HP</div><div className="text-red-400 font-bold">{character.health}/{character.maxHealth}</div></div>
+                    <div className="bg-slate-700 p-2 rounded"><div className="text-xs text-amber-400">⚔️ FOR</div><div className="text-orange-400 font-bold">{character.strength}</div></div>
+                    <div className="bg-slate-700 p-2 rounded"><div className="text-xs text-amber-400">🧠 INT</div><div className="text-purple-400 font-bold">{character.intelligence}</div></div>
+                    <div className="bg-slate-700 p-2 rounded"><div className="text-xs text-amber-400">💨 AGI</div><div className="text-emerald-400 font-bold">{character.dexterity}</div></div>
+                    <div className="bg-slate-700 p-2 rounded"><div className="text-xs text-amber-400">⭐ XP</div><div className="text-yellow-400 font-bold">{character.experience}/{character.experienceToLevel}</div></div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-4 gap-4">
+                  <div className="col-span-3 bg-slate-800 p-6 rounded-lg border-l-4 border-amber-600 min-h-96">
+                    <p className="text-lg leading-relaxed whitespace-pre-wrap mb-4">{displayedText}{isAnimating && <span className="animate-pulse">▋</span>}</p>
+                    <div className="space-y-2">
+                      {!isAnimating && choices.map((choice, idx) => (
+                        <button key={idx} onClick={() => handleChoice(choice.action)} className="w-full p-3 text-left bg-slate-700 hover:bg-amber-700 border-2 border-amber-600 rounded-lg">
+                          → {choice.text}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="col-span-1">
+                    <button onClick={() => setShowAllies(!showAllies)} className="w-full mb-4 p-3 bg-green-900 border-2 border-green-600 rounded-lg font-bold text-white">👥 Aliados ({character.allies.length}/2)</button>
+                    {showAllies && (
+                      <div className="bg-slate-800 border-2 border-green-600 rounded-lg p-3 max-h-96 overflow-y-auto">
+                        {character.allies.length === 0 ? (
+                          <p className="text-green-300 text-sm">Procure por aliados!</p>
+                        ) : (
+                          <div className="space-y-2">
+                            {character.allies.map((ally, idx) => (
+                              <div key={idx} className="p-2 bg-slate-700 border border-green-600 rounded text-sm">
+                                <div className="font-bold text-green-300">{ally.emoji} {ally.name}</div>
+                                <div className="text-xs text-green-400">❤️ {ally.health}/{ally.maxHealth}</div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        ReactDOM.render(<RPGGameFinal />, document.getElementById('root'));
+    </script>
+</body>
+</html>
